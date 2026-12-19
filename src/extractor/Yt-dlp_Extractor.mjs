@@ -1,7 +1,7 @@
 import youtubedl from "youtube-dl-exec";
 import { demuxProbe, createAudioResource } from "@discordjs/voice";
 import { logger } from "../utils/logger/logger.mjs";
-import { Item } from "../queue/Item.mjs";
+import { Item } from "../queue/Item.js";
 import { spawn } from "child_process";
 
 export class YtDlpExtractError extends Error {

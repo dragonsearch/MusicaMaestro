@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Item } from "../../src/queue/Item.mjs";
+import { Item } from "../../src/queue/Item.js";
 
 /**
  * Item is a plain data holder.

@@ -5,15 +5,10 @@ import EventEmitter from "events";
 import { AudioPlayerStatus, AudioResource } from "@discordjs/voice";
 import { YtDlpExtractError } from "../extractor/Yt-dlp_Extractor.mjs";
 import { logger } from "../utils/logger/logger.mjs";
+import type { Item } from "./Item.js";
 
-// Shape of an item in the queue. Mirrors Item.mjs.
-// stream_url is null for playlist items until the extractor resolves them,
-// so it has to allow null or the compiler cannot see that case.
-export type QueueItem = {
-  original_url: string;
-  stream_url: string | null;
-  metadata: unknown;
-};
+// Re-export Item under QueueItem so callers keep using the same type name.
+export type QueueItem = Item;
 // Only two states exist. There is no paused state in this bot at this point.
 type QueueStatus = "idle" | "playing";
 // Full runtime state of the queue. Every field has to be reset together,
