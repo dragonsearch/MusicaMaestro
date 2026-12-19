@@ -7,24 +7,9 @@ import type {
   QueuePlayer,
 } from "../src/queue/queue.js";
 
-/**
- * Shared test doubles for the Queue suite.
- *
- * Queue talks to two collaborators, declared as ports in src/queue/queue.ts:
- * QueuePlayer and QueueExtractor. The fakes below implement those interfaces,
- * so if Queue starts using a method a fake lacks, the test files stop
- * compiling instead of silently passing.
- *
- * See tests/README.md for the state model and the audio-start flow.
- */
+// Shared fakes and factories for the Queue tests. See tests/README.md for the state model.
 
 // Stands in for @discordjs/voice AudioPlayer.
-// Records every resource passed to play() in `played`, which is how most
-// tests assert "the bot tried to play this".
-//
-// Gotcha: stop() only mutates `state`; it does NOT emit "stateChange" the way
-// the real player does. Tests that need the idle handler must emit it
-// explicitly (see emitIdle in queue.player-events.test.ts).
 export class FakePlayer extends EventEmitter implements QueuePlayer {
   state: { status: AudioPlayerStatus } = { status: AudioPlayerStatus.Idle };
   // One fake connection so the playable condition in _onPlayerIdle passes.
@@ -39,23 +24,18 @@ export class FakePlayer extends EventEmitter implements QueuePlayer {
   }
 
   stop() {
+    const prev = this.state;
     this.state = { status: AudioPlayerStatus.Idle };
+    this.emit("stateChange", prev, this.state);
   }
 }
 
-// Stands in for Yt_dlp_Extractor, which shells out to yt-dlp.
-// Records what Queue asked for so tests can assert the request without
-// spawning a process:
-//   requested     - every argument passed to requestItems()
-//   resolvedItems - every batch passed to _resolveItems()
-//   stopped       - whether stopResolveRequests() was called
-// Set `failWith` to make createAudioResource() reject and exercise the
-// error branches in playNext().
+// Stands in for Yt_dlp_Extractor and records requests without spawning yt-dlp.
 export class FakeExtractor extends EventEmitter implements QueueExtractor {
   requested: (string | string[])[] = [];
   resolvedItems: QueueItem[][] = [];
   stopped = false;
-  // Set this to make createAudioResource reject, to test the error paths.
+  // Set this to make createAudioResource() reject and exercise the error branches in playNext().
   failWith: Error | null = null;
 
   stopResolveRequests() {
@@ -87,9 +67,7 @@ export class FakeExtractor extends EventEmitter implements QueueExtractor {
   }
 }
 
-// Builds the minimum item shape Queue needs.
-// stream_url defaults to a value so playNext does not hit the null path;
-// pass null explicitly to simulate an expired playlist item.
+// Builds a minimal queue item. Pass null for stream_url to simulate an expired playlist entry.
 export function makeItem(
   original_url: string,
   stream_url: string | null = "s",
@@ -97,12 +75,7 @@ export function makeItem(
   return { original_url, stream_url, metadata: {} };
 }
 
-// Builds a Queue wired to the fakes.
-// Every queue test needs the same three objects, so the factory lives here
-// instead of being copied into each test file.
-//
-// The returned queue starts idle with no items. Tests set up the scenario they
-// need by pushing items and setting queueState.status directly.
+// Builds an idle, empty Queue wired to the fakes.
 export function makeQueue() {
   const player = new FakePlayer();
   const extractor = new FakeExtractor();

@@ -1,21 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { makeQueue, makeItem } from "../helpers.js";
 
-/**
- * stop() is a hard reset: it must leave the queue exactly as a fresh one.
- *
- * Why the state is asserted as a whole object: several methods read
- * `queueState` (the pointer setter, the player error handler), so a partial
- * reset leaves stale flags that crash later. Comparing the entire object
- * catches a newly added field that stop() forgot to reset.
- *
- * The last two tests are the real point: after stop(), the queue must still be
- * usable. They assert "does not throw" rather than a specific value because
- * the failure mode was a crash on undefined state.
- */
+// TODO: tests mutate queue internals directly (items.push, _pointer, currentIndex, queueState); consider using public methods where practical.
+
+// Tests that stop() resets all queue state, clears items, stops pending extraction, and keeps the queue usable.
 describe("Queue.stop", () => {
-  // Whole-object comparison on purpose: if a field is added to queueState and
-  // stop() forgets it, this fails. Field-by-field assertions would not.
+  // Compares the whole object so this test fails if a new field is added to queueState and stop() forgets to reset it.
   it("resets the full queue state", () => {
     const { queue } = makeQueue();
     queue.items.push(makeItem("a"));
@@ -31,9 +21,8 @@ describe("Queue.stop", () => {
     });
   });
 
-  // stop() writes `_pointer` directly rather than through the setter, because
-  // the setter can redirect to currentIndex during replay or ignore the write
-  // in current loop mode. This test proves the direct write wins.
+  // stop() writes _pointer directly because the setter can redirect to currentIndex during replay
+  // or ignore the write in current loop mode.
   it("resets pointer and currentIndex", () => {
     const { queue } = makeQueue();
     queue.items.push(makeItem("a"), makeItem("b"), makeItem("c"));
@@ -57,8 +46,7 @@ describe("Queue.stop", () => {
     expect(queue.resource).toBeNull();
   });
 
-  // Without this, an in-flight playlist extraction would keep emitting
-  // "resolve" after stop() and repopulate the queue the user just cleared.
+  // Stops in-flight playlist extraction so it cannot keep emitting "resolve" and refill a cleared queue.
   it("stops pending resolve requests", () => {
     const { queue, extractor } = makeQueue();
 
@@ -77,8 +65,7 @@ describe("Queue.stop", () => {
     expect(emitted).toBe(1);
   });
 
-  // Regression guard: a partial state reset used to leave the pointer setter
-  // reading undefined and throwing on the next skip.
+  // Makes sure a partial reset cannot leave the pointer setter reading undefined and throwing on skip().
   it("leaves the queue usable: skip() does not throw after stop()", () => {
     const { queue } = makeQueue();
     queue.stop();
@@ -86,9 +73,7 @@ describe("Queue.stop", () => {
     expect(() => queue.skip(0)).not.toThrow();
   });
 
-  // Same regression guard for the other reader of queueState. The error
-  // handler runs on a library event, so a throw here would be an uncaught
-  // exception rather than a rejected promise.
+  // Makes sure a player error after stop() does not crash with an uncaught exception.
   it("leaves the queue usable: player error handler does not throw after stop()", () => {
     const { queue, player } = makeQueue();
     queue.stop();

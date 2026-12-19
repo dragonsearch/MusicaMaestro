@@ -93,12 +93,13 @@ URL is resolved (`getPlaylistItems` passes `null`). `playNext()` treats a null
 If that annotation regresses to `string`, `item.test.ts` fails to compile —
 which is the intended signal, not a reason to cast in the test.
 
-### Gotcha: `FakePlayer.stop()` does not emit `stateChange`
+### `FakePlayer.stop()` emits `stateChange`
 
-The real `AudioPlayer` emits `stateChange` when it stops. The fake only mutates
-`state`. This keeps tests deterministic, but it means **re-entrancy through the
-idle handler is not exercised by the fake**. If a test needs that, emit the
-event explicitly (see `emitIdle` in `queue.player-events.test.ts`).
+Like the real `AudioPlayer`, `FakePlayer.stop()` sets `state` to `Idle` and
+emits `"stateChange"` with the previous and new state, so `stop()` → `Idle` →
+`_onPlayerIdle()` re-entrancy is exercised. Tests that want to trigger the idle
+handler directly without calling `stop()` use `emitIdle` in
+`queue.player-events.test.ts`.
 
 ## Queue state model
 
@@ -141,8 +142,8 @@ This flow is not obvious from any single file:
 5. `playNext()` reads `items[pointer]`, builds an `AudioResource`, plays it, and
    advances the pointer.
 
-Steps 3–5 are fire-and-forget, so tests that trigger them must await a
-macrotask (`await new Promise((r) => setTimeout(r, 0))`) before asserting.
+Steps 3–5 are fire-and-forget, so tests that trigger them use `await vi.waitFor(...)`
+before asserting.
 
 ## Conventions
 

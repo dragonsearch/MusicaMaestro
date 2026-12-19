@@ -1,28 +1,13 @@
-import { describe, expect, it } from "vitest";
-import {
-  InvalidStreamUrl,
-  YtDlpExtractError,
-} from "../../src/extractor/Yt-dlp_Extractor.mjs";
+import { describe, expect, it, vi } from "vitest";
+import { YtDlpExtractError } from "../../src/extractor/Yt-dlp_Extractor.mjs";
 import { makeQueue, makeItem } from "../helpers.js";
 
-/**
- * playNext() turns `items[pointer]` into audio and advances the pointer.
- *
- * Why these tests: this is the only place that calls `player.play`, so a
- * regression here means silence. The three catch branches are the interesting
- * part — each one recovers differently:
- *
- *   YtDlpExtractError  -> skip forward one item (the URL is unusable)
- *   InvalidStreamUrl   -> drop the expired tail and re-resolve it (the URL
- *                         expired; the items are still valid)
- *   anything else      -> log and stay put (unknown failure, do not lose items)
- *
- * Note: `InvalidStreamUrl` is thrown by playNext itself when `stream_url` is
- * null, so the null-item test exercises the same branch as an expired URL.
- */
+// TODO: tests mutate queue internals directly (items.push, _pointer, currentIndex, queueState); consider using public methods where practical.
+
+// Tests playNext(): plays items[pointer], advances pointer, and handles the 3 error branches
+// (YtDlpExtractError -> skip, InvalidStreamUrl/null -> re-resolve tail, other -> stay still).
 describe("Queue.playNext", () => {
-  // The happy path, and the definition of the pointer/currentIndex split:
-  // currentIndex records what is playing, pointer moves to what is next.
+  // Happy path: currentIndex tracks what is playing, the pointer moves to the next item.
   it("plays the item at the pointer and advances", async () => {
     const { queue, player } = makeQueue();
     queue.items.push(makeItem("a"), makeItem("b"));
@@ -35,13 +20,13 @@ describe("Queue.playNext", () => {
     expect(queue.pointer).toBe(1);
   });
 
-  // An unknown error must not consume the item. Leaving the pointer alone
-  // means the track is still queued and can be retried or skipped by the user.
+  // Unknown error leaves the pointer where it is so the item isn't lost.
+  // TODO: review if this is intended behaviour
   it("does not advance the pointer when resource creation fails", async () => {
     const { queue, extractor } = makeQueue();
     queue.items.push(makeItem("a"), makeItem("b"));
     queue.queueState.status = "playing";
-    extractor.failWith = new Error("boom");
+    extractor.failWith = new Error("kaboom");
 
     await queue.playNext();
 
@@ -49,31 +34,53 @@ describe("Queue.playNext", () => {
     expect(queue.pointer).toBe(0);
   });
 
-  // YtDlpExtractError means the URL itself is unusable, so the item is
-  // abandoned and the queue moves on. The player is marked Playing so skip()
-  // takes the stop branch instead of re-entering playNext recursively.
-  it("skips past an item the extractor cannot resolve", async () => {
+  // When one item fails with YtDlpExtractError, skip() stops the player,
+  // which emits Idle and moves on to play the next item.
+  it("skips past an item the extractor cannot resolve and plays the next one", async () => {
+    const { queue, player, extractor } = makeQueue();
+    queue.items.push(makeItem("a", "stream-a"), makeItem("b", "stream-b"));
+    queue.queueState.status = "playing";
+    player.state = { status: "playing" as never };
+    const originalCreateAudioResource =
+      extractor.createAudioResource.bind(extractor);
+    extractor.createAudioResource = (url: string) => {
+      if (url === "stream-a") {
+        return Promise.reject(new YtDlpExtractError("extract failed", "a"));
+      }
+      return originalCreateAudioResource(url);
+    };
+
+    await queue.playNext();
+
+    await vi.waitFor(() => {
+      expect(queue.currentIndex).toBe(1);
+      expect(queue.pointer).toBe(2);
+      expect(player.played).toHaveLength(1);
+    });
+  });
+
+  // Because stop() emits Idle, consecutive YtDlpExtractError failures skip through
+  // until the pointer reaches the end of the queue.
+  it("skips consecutive items that fail to extract until the end", async () => {
     const { queue, player, extractor } = makeQueue();
     queue.items.push(makeItem("a"), makeItem("b"));
     queue.queueState.status = "playing";
-    // Keep the player busy so skip() does not re-enter playNext.
     player.state = { status: "playing" as never };
     extractor.failWith = new YtDlpExtractError("extract failed", "a");
 
     await queue.playNext();
 
-    expect(queue.pointer).toBe(1);
-    expect(player.played).toHaveLength(0);
+    await vi.waitFor(() => {
+      expect(queue.pointer).toBe(2);
+      expect(player.played).toHaveLength(0);
+    });
   });
 
-  // JavaScript lets anything be thrown. The catch block narrows with
-  // `instanceof Error` before reading `.stack`, so a string must not crash the
-  // handler. This test proves the narrowing works and the item is kept.
+  // playNext checks instanceof Error before reading .stack, so rejecting with a string should not crash it.
   it("swallows a non-Error rejection without advancing", async () => {
     const { queue, extractor } = makeQueue();
     queue.items.push(makeItem("a"), makeItem("b"));
     queue.queueState.status = "playing";
-    // A thrown string is not an Error, so it takes the generic log branch.
     extractor.createAudioResource = () => Promise.reject("plain string");
 
     await expect(queue.playNext()).resolves.toBeUndefined();
@@ -81,17 +88,14 @@ describe("Queue.playNext", () => {
     expect(queue.pointer).toBe(0);
   });
 
-  // Stream URLs expire after a few hours. When that happens the items are
-  // still valid, only their URLs are stale, so the queue keeps the played
-  // prefix, drops the stale tail, and asks the extractor to re-resolve it.
-  // The queue goes idle because there is nothing playable until the new URLs
-  // arrive; the resolve listener restarts playback.
+  // A null stream_url means the item expired, so playNext throws InvalidStreamUrl.
+  // It keeps what already played, drops the rest, goes idle, and asks the extractor to resolve them again.
   it("drops the expired tail and asks the extractor to resolve it again", async () => {
     const { queue, extractor } = makeQueue();
     queue.items.push(makeItem("a"), makeItem("b"), makeItem("c"));
     queue.queueState.status = "playing";
     queue._pointer = 1;
-    // A null stream_url is what an expired playlist item looks like.
+    // A null stream_url is an expired playlist item,
     queue.items[1] = makeItem("b", null);
 
     await queue.playNext();

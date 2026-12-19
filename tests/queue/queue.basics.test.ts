@@ -1,9 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import Queue from "../../src/queue/queue.js";
 import { makeQueue, makeItem } from "../helpers.js";
 
+// TODO: tests mutate queue internals directly (items.push, queueState); consider using public methods where practical.
+
 /**
- * Small surface area and the wiring that is not obvious from any one method.
+ * Small queue suite tests.
  *
  * The resolve-listener tests are the important ones here: enqueue() does not
  * add items, the extractor's "resolve" event does. That listener also starts
@@ -24,6 +26,7 @@ describe("Queue basics", () => {
     expect(queue.size()).toBe(1);
   });
 
+  //TODO: Rework peek. Doesn't make much sense to throw on common operation.
   it("peek throws on an empty queue", () => {
     const { queue } = makeQueue();
     expect(() => queue.peek()).toThrow("Queue is empty");
@@ -37,7 +40,7 @@ describe("Queue basics", () => {
     expect(queue.peek().original_url).toBe("b");
   });
 
-  // enqueue() does not add items; this listener does. See queue.enqueue.test.ts.
+  // enqueue() requests adding items to the queue. We skip that part directly to add items through the extractor. See queue.enqueue.test.ts.
   it("adds resolved items to the queue", () => {
     const { queue, extractor } = makeQueue();
 
@@ -49,16 +52,16 @@ describe("Queue basics", () => {
 
   // The only path that starts audio without a command calling playNext.
   // The idle -> playing flip and the play call both happen inside the
-  // resolve listener, which is why this test awaits a macrotask.
+    // resolve listener, so we wait for the async playNext chain to settle.
   it("starts playing when the first item resolves on an idle queue", async () => {
     const { queue, player, extractor } = makeQueue();
 
     extractor.resolveItem(makeItem("a"));
-    // playNext is fire-and-forget from the resolve handler, so let it settle.
-    await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(queue.queueState.status).toBe("playing");
-    expect(player.played).toHaveLength(1);
+      await vi.waitFor(() => {
+        expect(queue.queueState.status).toBe("playing");
+        expect(player.played).toHaveLength(1);
+      });
   });
 
   // Adding a song to a playing queue must not interrupt the current song.
@@ -68,10 +71,11 @@ describe("Queue basics", () => {
     queue.queueState.status = "playing";
 
     extractor.resolveItem(makeItem("a"));
-    await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(queue.items).toHaveLength(1);
-    expect(player.played).toHaveLength(0);
+    await vi.waitFor(() => {
+      expect(queue.items).toHaveLength(1);
+      expect(player.played).toHaveLength(0);
+    });
   });
 });
 
