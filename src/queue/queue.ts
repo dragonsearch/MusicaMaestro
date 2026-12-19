@@ -55,7 +55,8 @@ export interface QueuePlayer {
 }
 
 // The part of the extractor that Queue actually uses.
-// Same reason as QueuePlayer: keeps the fake honest.
+// This interface is exported so the fake player on tests maintains the same
+// types.
 export interface QueueExtractor {
   on(event: "resolve", listener: (item: QueueItem) => void): unknown;
   stopResolveRequests(): void;
