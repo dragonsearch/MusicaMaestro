@@ -9,7 +9,7 @@ export async function run(bot, interaction) {
     content: "Stopping playback and disconnecting from the voice channel...",
   });
 
-  const queue = bot.client.queues.get(interaction.guild.id);
+  const queue = bot.queues.get(interaction.guild.id);
   if (!queue) {
     await interaction.editReply({
       content: "No active queue found for this guild.",

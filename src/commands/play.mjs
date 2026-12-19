@@ -65,11 +65,11 @@ export async function run(bot, interaction) {
       return;
     }
 
-    let queue = interaction.client.queues.get(interaction.guild.id);
+    let queue = bot.queues.get(interaction.guild.id);
     if (!queue) {
       let extractor = new Yt_dlp_Extractor();
       queue = new Queue(player, extractor);
-      interaction.client.queues.set(interaction.guild.id, queue);
+      bot.queues.set(interaction.guild.id, queue);
     }
     if (connection._state.subscription) {
       logger.debug("Player already subscribed");

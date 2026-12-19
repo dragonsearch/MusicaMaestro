@@ -11,7 +11,7 @@ export const options = [
 ];
 
 export async function run(bot, interaction) {
-  const queue = bot.client.queues.get(interaction.guild.id);
+  const queue = bot.queues.get(interaction.guild.id);
   await interaction.deferReply({ ephemeral: true });
   await interaction.editReply({
     content: "Skipping the current song...",

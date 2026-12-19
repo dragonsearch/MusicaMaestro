@@ -8,7 +8,7 @@ export async function run(bot, interaction) {
   await interaction.editReply({
     content: "Fetching the current queue...",
   });
-  const queue = bot.client.queues.get(interaction.guild.id);
+  const queue = bot.queues.get(interaction.guild.id);
   if (!queue || queue.isEmpty()) {
     await interaction.editReply({
       content: "No active queue found for this guild.",
