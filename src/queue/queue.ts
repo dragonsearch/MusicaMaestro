@@ -226,10 +226,11 @@ class Queue extends EventEmitter {
       this.skip(this.currentIndex + 1);
       return;
     } else {
-      this.pointer--; // This will set the pointer to the previous song
-      // because replaying is enabled, not because of the value of the pointer.
-      this.queueState.replay.tries++;
+      // Enable replaying before writing pointer so the setter pins to currentIndex
+      // even when the error handler cleared replaying after the previous attempt.
       this.queueState.replay.replaying = true;
+      this.pointer--;
+      this.queueState.replay.tries++;
       this._restartPlaying();
     }
   }

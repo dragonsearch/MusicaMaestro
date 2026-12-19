@@ -105,4 +105,26 @@ describe("Queue.replay", () => {
     expect(queue.queueState.replay.tries).toBe(1);
     expect(queue.queueState.replay.last_replayed).toBe(2);
   });
+
+  // After the error handler clears replaying, the next retry must set it back
+  // before writing pointer so it stays on currentIndex instead of rewinding.
+  it("pins pointer to currentIndex on retry when replaying was cleared", () => {
+    const { queue, player } = makeQueue();
+    queue.items.push(makeItem("a"), makeItem("b"));
+    queue.queueState.status = "playing";
+    player.state = { status: "playing" as never };
+    queue.currentIndex = 1;
+    queue._pointer = 1;
+    queue.queueState.replay = {
+      replaying: false,
+      last_replayed: 1,
+      tries: 1,
+    };
+
+    queue.replay();
+
+    expect(queue.pointer).toBe(1);
+    expect(queue.queueState.replay.tries).toBe(2);
+    expect(queue.queueState.replay.replaying).toBe(true);
+  });
 });
