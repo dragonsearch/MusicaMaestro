@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { makeQueue, makeItem } from "../helpers.js";
 
 // TODO: tests mutate queue internals directly (items.push, _pointer, currentIndex, queueState); consider using public methods where practical.
@@ -37,8 +37,8 @@ describe("Queue.replay", () => {
   });
 
   // Starts one call away from the retry limit instead of looping.
-  it("clears the retry budget once it is exhausted", () => {
-    const { queue } = makeQueue();
+  it("clears the retry budget and advances to the next song once exhausted", async () => {
+    const { queue, player } = makeQueue();
     queue.items.push(makeItem("a"), makeItem("b"));
     queue.queueState.status = "playing";
     queue.currentIndex = 0;
@@ -53,9 +53,37 @@ describe("Queue.replay", () => {
 
     expect(queue.queueState.replay.tries).toBe(0);
     expect(queue.queueState.replay.replaying).toBe(false);
-    // TODO: replay() calls skip() with no argument, so it defaults to the current pointer
-    // and never advances to the next track. Update this test once that bug is fixed.
-    expect(queue.pointer).toBe(0);
+    // skip(currentIndex + 1) moves to index 1 and starts playing "b".
+    await vi.waitFor(() => {
+      expect(queue.currentIndex).toBe(1);
+      expect(queue.pointer).toBe(2);
+      expect(player.played).toHaveLength(1);
+    });
+  });
+
+  // If the failing song is the last one (and not looping), exhausting retries reaches the end of the queue.
+  it("reaches the end of the queue when the last song exhausts retries", () => {
+    const { queue, player } = makeQueue();
+    queue.items.push(makeItem("a"), makeItem("b"));
+    queue.queueState.status = "playing";
+    queue.currentIndex = 1;
+    queue._pointer = 1;
+    queue.queueState.replay = {
+      replaying: true,
+      last_replayed: 1,
+      tries: 4,
+    };
+    let ended = 0;
+    queue.on("queueEnd", () => ended++);
+
+    queue.replay();
+
+    expect(queue.queueState.replay.tries).toBe(0);
+    expect(queue.queueState.replay.replaying).toBe(false);
+    expect(queue.pointer).toBe(2);
+    expect(ended).toBe(1);
+    expect(queue.queueState.status).toBe("idle");
+    expect(player.played).toHaveLength(0);
   });
 
   // Without this reset, a second broken track would have no retries left.

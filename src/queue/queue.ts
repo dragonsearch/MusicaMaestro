@@ -221,7 +221,9 @@ class Queue extends EventEmitter {
     if (this.queueState.replay.tries > 3) {
       this.queueState.replay.tries = 0;
       this.queueState.replay.replaying = false;
-      this.skip();
+      // Advance past the failing track instead of calling skip() with no arg,
+      // which defaults to the current pointer and can retry the same track forever.
+      this.skip(this.currentIndex + 1);
       return;
     } else {
       this.pointer--; // This will set the pointer to the previous song

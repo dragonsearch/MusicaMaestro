@@ -155,14 +155,3 @@ before asserting.
   flags where possible. Flags can be self-consistent while the queue is stuck.
 - Import TS sources with a `.js` extension (`../src/queue/queue.js`) and JS
   modules with `.mjs`.
-
-## Known pinned behavior (not desired behavior)
-
-`queue.replay.test.ts` → "clears the retry budget once it is exhausted" pins
-the **current** behavior: when the retry budget runs out, `replay()` calls
-`skip()` with no argument, and `skip()` defaults to the current pointer, so the
-queue does **not** advance. The track is retried forever.
-
-This is a defect. The test exists so that fixing it produces a visible,
-intentional failure rather than a silent change. When the fix lands, update
-that test to assert the queue moves to the next item.
