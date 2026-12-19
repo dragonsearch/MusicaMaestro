@@ -2,7 +2,7 @@
   "name": "musicamaestro",
   "version": "1.0.0",
   "description": "A discord music bot.",
-  "type": "commonjs",
+  "type": "module",
   "exports": "./src/main.mjs",
   "scripts": {
     "start": "tsc && node built/main.js",
