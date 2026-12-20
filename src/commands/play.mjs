@@ -11,7 +11,7 @@ import {
 import { ApplicationCommandOptionType } from "discord.js";
 import Queue from "../queue/queue.js";
 
-import Yt_dlp_Extractor from "../extractor/Yt-dlp_Extractor.mjs";
+import Yt_dlp_Extractor from "../extractor/Yt-dlp_Extractor.js";
 import { logger } from "../utils/logger/logger.mjs";
 export const name = "play";
 export const description =

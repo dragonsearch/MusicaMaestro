@@ -1,9 +1,9 @@
 import Yt_dlp_Extractor, {
   InvalidStreamUrl,
-} from "../extractor/Yt-dlp_Extractor.mjs";
+} from "../extractor/Yt-dlp_Extractor.js";
 import EventEmitter from "events";
 import { AudioPlayerStatus, AudioResource } from "@discordjs/voice";
-import { YtDlpExtractError } from "../extractor/Yt-dlp_Extractor.mjs";
+import { YtDlpExtractError } from "../extractor/Yt-dlp_Extractor.js";
 import { logger } from "../utils/logger/logger.mjs";
 import type { Item } from "./Item.js";
 
@@ -123,9 +123,7 @@ class Queue extends EventEmitter {
     this.currentIndex = 0;
     // Points to the next item to be played.
     this._pointer = 0;
-    // The extractor is still a .mjs file, so TypeScript cannot see its
-    // inherited EventEmitter members. Cast once at this boundary.
-    // Remove the cast when the extractor is migrated to .ts.
+    // Cast because Yt_dlp_Extractor.requestItems takes string while QueueExtractor expects string | string[] (see #51).
     this.urlExtractor = (urlExtractor ??
       new Yt_dlp_Extractor()) as unknown as QueueExtractor;
     // item is typed so the queue knows what it is pushing.

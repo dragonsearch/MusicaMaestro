@@ -7,7 +7,7 @@ import {
 import { afterEach, describe, expect, it } from "vitest";
 import Yt_dlp_Extractor, {
   InvalidStreamUrl,
-} from "../../src/extractor/Yt-dlp_Extractor.mjs";
+} from "../../src/extractor/Yt-dlp_Extractor.js";
 
 // Integration tests for Yt_dlp_Extractor.createAudioResource() with a real AudioPlayer.
 // Stubs only createStream so demuxProbe and @discordjs/voice still run without hitting the network.

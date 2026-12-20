@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { YtDlpExtractError } from "../../src/extractor/Yt-dlp_Extractor.mjs";
+import { YtDlpExtractError } from "../../src/extractor/Yt-dlp_Extractor.js";
 import { makeQueue, makeItem } from "../helpers.js";
 
 // TODO: tests mutate queue internals directly (items.push, _pointer, currentIndex, queueState); consider using public methods where practical.
