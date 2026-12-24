@@ -1,5 +1,4 @@
-import InteractionConnection from "../voice/connections/InteractionConnection.mjs";
-import { InteractionConnectionReply } from "../replies/reply_classes/InteractionConnectionReply.mjs";
+import InteractionConnection from "../voice/connections/InteractionConnection.js";
 import {
   getVoiceConnection,
   createAudioPlayer,

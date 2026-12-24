@@ -1,21 +1,8 @@
 import { Client, IntentsBitField, Collection } from "discord.js";
-
-
-import {
-  getVoiceConnection,
-  demuxProbe,
-  createAudioPlayer,
-  createAudioResource,
-  AudioPlayerStatus,
-  NoSubscriberBehavior,
-  entersState,
-  VoiceConnectionStatus,
-  StreamType,
-} from "@discordjs/voice";
 import eventsLoader from "./loaders/events/eventsLoader.mjs";
 import commandsLoader from "./loaders/commands/commandsLoader.mjs";
 import botLoader from "./loaders/botloader.mjs";
-import { logger } from "./utils/logger/logger.js";
+import Replier from "./replies/replier.js";
 import dotenv from "dotenv";
 dotenv.config();
 const client = new Client({
@@ -28,10 +15,7 @@ const client = new Client({
   ],
 });
 
-import reply_class from "./replies/replier.mjs";
-import Replier from "./replies/replier.mjs";
-
-const replier = new reply_class();
+const replier = new Replier();
 
 type Bot = {
   client: typeof client;
