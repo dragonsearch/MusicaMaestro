@@ -1,3 +1,4 @@
+import { join } from "path";
 import { initializeEvents } from "./functions/initializeEvents.js";
 import type { EventModule } from "./functions/triggerEvent.js";
 import { getAllInDir } from "../../utils/getAllInDir.js";
@@ -18,8 +19,10 @@ type EventLoaderBot = {
 
 export default async (bot: EventLoaderBot): Promise<void> => {
   const client = bot.client;
-  // Uses the working directory as root (where the bot is running).
-  const events = getAllInDir("./src/events/", ".mjs", "events");
+  const dir = join(import.meta.dirname, "..", "..", "events");
+  // Load .ts when running from source (Vitest) and .js from compiled built/.
+  const ext = import.meta.filename.endsWith(".ts") ? ".ts" : ".js";
+  const events = getAllInDir(dir, ext, "events");
   for await (const file of events) {
     logger.info(`Loading file event ${file}`);
     const event = (await import(`../../events/${file}`)) as EventModule;

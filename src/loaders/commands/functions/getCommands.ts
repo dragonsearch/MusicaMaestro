@@ -1,3 +1,4 @@
+import { join } from "path";
 import { getAllInDir } from "../../../utils/getAllInDir.js";
 import { pino } from "pino";
 
@@ -25,8 +26,10 @@ type CommandBot = {
 };
 
 async function getSaveCommands(bot: CommandBot): Promise<CommandModule[]> {
-  // Uses the working directory as root (where the bot is running).
-  const commands = getAllInDir("./src/commands/", ".mjs", "commands");
+  const dir = join(import.meta.dirname, "..", "..", "..", "commands");
+  // Load .ts when running from source (Vitest) and .js from compiled built/.
+  const ext = import.meta.filename.endsWith(".ts") ? ".ts" : ".js";
+  const commands = getAllInDir(dir, ext, "commands");
   const commandslist: CommandModule[] = [];
   for await (const file of commands) {
     logger.info(`Loading file command ${file}`);
