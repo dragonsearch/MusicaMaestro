@@ -104,40 +104,39 @@ describe("Queue construction", () => {
 });
 
 describe("Queue loop controls", () => {
-  it("sets the loop mode", () => {
+  it("defaults to none and updates loopMode via setLoopMode", () => {
     const { queue } = makeQueue();
+
+    expect(queue.loopMode).toBe("none");
 
     queue.setLoopMode("current");
+    expect(queue.loopMode).toBe("current");
 
-    expect(queue.loop.mode).toBe("current");
+    queue.setLoopMode("playlist");
+    expect(queue.loopMode).toBe("playlist");
+
+    queue.setLoopMode("none");
+    expect(queue.loopMode).toBe("none");
   });
 
-  it("enables and disables looping", () => {
-    const { queue } = makeQueue();
-
-    queue.toggleLoop();
-    expect(queue.loop.enabled).toBe(true);
-
-    queue.disableLoop();
-    expect(queue.loop.enabled).toBe(false);
-  });
-
-  // _reachedEnd() short-circuits on loop.enabled, so a pointer past the end
-  // does not end the queue while looping. The pointer setter wraps it instead.
-  it("never reports the end while looping", () => {
+  // In playlist loop mode, reaching items.length wraps instead of ending the queue.
+  it("never reports the end in playlist loop mode", () => {
     const { queue } = makeQueue();
     queue.items.push(makeItem("a"));
     queue._pointer = 1;
-    queue.toggleLoop();
+    queue.setLoopMode("playlist");
 
     expect(queue._reachedEnd()).toBe(false);
   });
 
-  it("reports the end when the pointer passes the last item", () => {
+  it("reports the end when the pointer passes the last item in none or current mode", () => {
     const { queue } = makeQueue();
     queue.items.push(makeItem("a"));
     queue._pointer = 1;
 
+    expect(queue._reachedEnd()).toBe(true);
+
+    queue.setLoopMode("current");
     expect(queue._reachedEnd()).toBe(true);
   });
 });

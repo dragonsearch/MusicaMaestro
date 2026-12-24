@@ -76,32 +76,33 @@ describe("Commands", () => {
     });
 
     it("enables song loop mode", async () => {
-      const queue = {
-        disableLoop: vi.fn(),
-        setLoopMode: vi.fn(),
-        toggleLoop: vi.fn(),
-      };
+      const queue = { setLoopMode: vi.fn() };
       const bot = { queues: new Collection([["guild-1", queue]]) };
       const interaction = makeInteraction({ stringOption: "song" });
 
       await loopCmd.run(bot, interaction);
 
       expect(queue.setLoopMode).toHaveBeenCalledWith("current");
-      expect(queue.toggleLoop).toHaveBeenCalledTimes(1);
+    });
+
+    it("enables playlist loop mode", async () => {
+      const queue = { setLoopMode: vi.fn() };
+      const bot = { queues: new Collection([["guild-1", queue]]) };
+      const interaction = makeInteraction({ stringOption: "playlist" });
+
+      await loopCmd.run(bot, interaction);
+
+      expect(queue.setLoopMode).toHaveBeenCalledWith("playlist");
     });
 
     it("disables loop when mode is none", async () => {
-      const queue = {
-        disableLoop: vi.fn(),
-        setLoopMode: vi.fn(),
-        toggleLoop: vi.fn(),
-      };
+      const queue = { setLoopMode: vi.fn() };
       const bot = { queues: new Collection([["guild-1", queue]]) };
       const interaction = makeInteraction({ stringOption: "none" });
 
       await loopCmd.run(bot, interaction);
 
-      expect(queue.disableLoop).toHaveBeenCalledTimes(1);
+      expect(queue.setLoopMode).toHaveBeenCalledWith("none");
     });
   });
 
@@ -120,7 +121,7 @@ describe("Commands", () => {
       expect(queue.skip).toHaveBeenCalledWith(2);
     });
 
-    it("skips to current pointer when no number is provided", async () => {
+    it("calls skip() with no argument when no number is provided", async () => {
       const queue = {
         isEmpty: () => false,
         pointer: 2,
@@ -131,7 +132,7 @@ describe("Commands", () => {
 
       await skipCmd.run(bot, interaction);
 
-      expect(queue.skip).toHaveBeenCalledWith(2);
+      expect(queue.skip).toHaveBeenCalledWith();
     });
   });
 

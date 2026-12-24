@@ -19,9 +19,7 @@ export const options = [
 ];
 
 type LoopQueue = {
-  disableLoop(): void;
   setLoopMode(mode: LoopMode): void;
-  toggleLoop(): void;
 };
 
 type LoopBot = {
@@ -59,13 +57,11 @@ export async function run(
   });
 
   if (mode === "none") {
-    queue.disableLoop();
+    queue.setLoopMode("none");
   } else if (mode === "song") {
     queue.setLoopMode("current");
-    queue.toggleLoop();
   } else if (mode === "playlist") {
     queue.setLoopMode("playlist");
-    queue.toggleLoop();
   } else {
     logger.warn(`Invalid loop mode ${mode} for server ${interaction.guild.id}`);
     return;

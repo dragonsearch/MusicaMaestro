@@ -51,7 +51,7 @@ export async function run(
   if (typeof to === "number" && !isNaN(to)) {
     queue.skip(to - 1);
   } else {
-    queue.skip(queue.pointer);
+    queue.skip();
   }
   await interaction.editReply({
     content: `Skipped to song ${queue.pointer + 1} in the queue.`,

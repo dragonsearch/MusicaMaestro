@@ -12,12 +12,11 @@ export type QueueItem = Item;
 // Only two states exist. There is no paused state in this bot at this point.
 type QueueStatus = "idle" | "playing";
 // Full runtime state of the queue. Every field has to be reset together,
-// otherwise the pointer setter and the player error handler read undefined, causing a crash.
+// otherwise methods reading queueState (like the player error handler) see undefined.
 export type queueState = {
   status: QueueStatus;
   errored: boolean;
   replay: replayStatus;
-  skipped: boolean;
 };
 // Retry fields for a song that keeps failing.
 // last_replayed is the song the tries belong to, so switching songs resets them.
@@ -27,7 +26,17 @@ export type replayStatus = {
   tries: number;
 };
 // Loop modes the loop command can set.
-export type LoopMode = "playlist" | "current" | null;
+export type LoopMode = "none" | "playlist" | "current";
+
+// Lookup table for how each loop mode affects advancing and reaching the end.
+const loopRules: Record<
+  LoopMode,
+  { advanceOnPlay: boolean; wrapAtEnd: boolean }
+> = {
+  none: { advanceOnPlay: true, wrapAtEnd: false },
+  current: { advanceOnPlay: false, wrapAtEnd: false },
+  playlist: { advanceOnPlay: true, wrapAtEnd: true },
+};
 
 // The part of AudioPlayer that Queue actually uses.
 // Declared here so tests can pass a fake without casting to any.
@@ -61,7 +70,7 @@ export interface QueueExtractor {
 }
 
 class Queue extends EventEmitter {
-  loop: { enabled: boolean; mode: LoopMode };
+  loopMode: LoopMode;
   player: QueuePlayer;
   items: QueueItem[];
   queueState: queueState;
@@ -74,10 +83,10 @@ class Queue extends EventEmitter {
   constructor(
     player: QueuePlayer,
     urlExtractor: QueueExtractor | null = null,
-    loop: { enabled: boolean; mode: LoopMode } = { enabled: false, mode: null },
+    loopMode: LoopMode = "none",
   ) {
     super();
-    this.loop = loop;
+    this.loopMode = loopMode;
     this.player = player;
     this.items = [];
 
@@ -86,9 +95,6 @@ class Queue extends EventEmitter {
       // Keeps track of the error state, which is set to true on error
       // and set to false when the queue is replayed
       errored: false,
-      // Only true while skip() is assigning the pointer.
-      // The setter uses it to tell a skip apart from a normal advance.
-      skipped: false,
       //Keeps track of the tracks that were errored and retried to be played
       // 3 times before skipping
       replay: {
@@ -136,57 +142,40 @@ class Queue extends EventEmitter {
       }
     });
   }
-  set pointer(newValue) {
-    // Using this approach of setting the pointer differently based on conditions
-    //  allows us to handle the loop, replay, skip and idle
-    // in a single place, thus minimizing the amount of code needed to handle
-    // these events, less prone to errors and reducing the semantics of each function
-    const isCurrentLoop = this.loop.enabled && this.loop.mode === "current";
-    const isPlaylistLoop = this.loop.enabled && this.loop.mode === "playlist";
-    const isCurrentLoopSkipped = this.queueState.skipped && isCurrentLoop;
-    if (this.queueState.replay.replaying) {
-      // If the queue was replayed, we need to set the pointer to the
-      // current song.
-      this._pointer = this.currentIndex;
-      return;
-    }
-    if (isCurrentLoop) {
-      if (!this.queueState.skipped) {
-        // No change needed, it is following the current song.
-        return;
-      }
-    }
-    if (this.isEmpty()) {
-      this._pointer = 0;
-      return;
-    }
-    if (newValue < 0) {
-      this._pointer = 0;
-      return;
-    }
-    if (newValue >= this.items.length) {
-      if (isPlaylistLoop || isCurrentLoopSkipped) {
-        newValue = 0;
-      } else {
-        //Skipping to the end of the queue is also considered
-        newValue = this.items.length;
-      }
-    }
-    this._pointer = newValue;
-  }
   get pointer() {
     return this._pointer;
   }
 
+  // Moves the pointer directly with bounds handling (wraps only in playlist loop mode).
+  setPointer(index: number) {
+    if (this.isEmpty() || index < 0) {
+      this._pointer = 0;
+      return;
+    }
+    if (index >= this.items.length) {
+      this._pointer = loopRules[this.loopMode].wrapAtEnd
+        ? 0
+        : this.items.length;
+      return;
+    }
+    this._pointer = index;
+  }
+
+  // Advances to the next song after starting playback, unless current-song loop keeps it in place.
+  advancePointer() {
+    if (!loopRules[this.loopMode].advanceOnPlay) {
+      return;
+    }
+    this.setPointer(this._pointer + 1);
+  }
+
+  // Rewinds back to the currently playing track so replay() retries it.
+  rewindToCurrent() {
+    this._pointer = this.isEmpty() ? 0 : this.currentIndex;
+  }
+
   setLoopMode(mode: LoopMode) {
-    // playlist, current, null
-    this.loop.mode = mode;
-  }
-  toggleLoop() {
-    this.loop.enabled = true;
-  }
-  disableLoop() {
-    this.loop.enabled = false;
+    this.loopMode = mode;
   }
   _onQueueEnd() {
     this.emit("queueEnd");
@@ -214,15 +203,12 @@ class Queue extends EventEmitter {
     if (this.queueState.replay.tries > 3) {
       this.queueState.replay.tries = 0;
       this.queueState.replay.replaying = false;
-      // Advance past the failing track instead of calling skip() with no arg,
-      // which defaults to the current pointer and can retry the same track forever.
+      // Exhausted retries; skip past the failing track.
       this.skip(this.currentIndex + 1);
       return;
     } else {
-      // Enable replaying before writing pointer so the setter pins to currentIndex
-      // even when the error handler cleared replaying after the previous attempt.
       this.queueState.replay.replaying = true;
-      this.pointer--;
+      this.rewindToCurrent();
       this.queueState.replay.tries++;
       this._restartPlaying();
     }
@@ -232,28 +218,23 @@ class Queue extends EventEmitter {
     this.items = [];
     this.player.stop(true);
     this.resource = null;
-    // Reset the whole state this is important because
-    //  the pointer setter and the player error handler read it.
+    // Reset the whole state so the player error handler and other readers never see stale flags.
     this.queueState = {
       status: "idle",
       errored: false,
-      skipped: false,
       replay: {
         replaying: false,
         last_replayed: null,
         tries: 0,
       },
     };
-    // Assign the backing field directly. The setter can redirect to
-    // currentIndex during replay, or ignore the write in current loop mode.
     this._pointer = 0;
     this.emit("queueEnd");
   }
 
-  skip(to = this.pointer) {
-    this.queueState.skipped = true;
-    this.pointer = to;
-    this.queueState.skipped = false;
+  // Defaults to the song after the currently playing one so skip() still advances in current loop mode.
+  skip(to = this.currentIndex + 1) {
+    this.setPointer(to);
     logger.info(
       `Skipping to item:
             with pointer: ${this.pointer}`,
@@ -270,7 +251,7 @@ class Queue extends EventEmitter {
     }
   }
   _reachedEnd() {
-    if (this.loop.enabled) {
+    if (loopRules[this.loopMode].wrapAtEnd) {
       return false;
     }
     if (this.pointer >= this.items.length) {
@@ -322,7 +303,7 @@ class Queue extends EventEmitter {
         `Playing next item: ${item.original_url} with pointer: ${this.pointer}`,
       );
       this.currentIndex = this.pointer;
-      this.pointer++;
+      this.advancePointer();
       this.resource = resource;
       await this.player.play(resource);
     } catch (error) {

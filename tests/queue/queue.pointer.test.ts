@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { makeQueue, makeItem } from "../helpers.js";
 
-// Tests the pointer setter branches (replay, loop, empty, negative, end-of-queue).
+// Tests pointer movement methods (setPointer, advancePointer, rewindToCurrent) and loop rules.
 // TODO: tests mutate queue internals directly (items.push, _pointer, currentIndex, queueState); consider using public methods where practical.
 describe("Queue pointer", () => {
-  // skip with no loop/replay just moves the pointer.
+  // skip with no loop just moves the pointer to the target index.
   it("advances on skip", () => {
     const { queue } = makeQueue();
     queue.items.push(makeItem("a"), makeItem("b"), makeItem("c"));
@@ -19,7 +19,6 @@ describe("Queue pointer", () => {
     const { queue } = makeQueue();
     queue.items.push(makeItem("a"), makeItem("b"));
     queue.setLoopMode("playlist");
-    queue.toggleLoop();
 
     queue.skip(2);
 
@@ -46,57 +45,92 @@ describe("Queue pointer", () => {
     expect(queue.pointer).toBe(0);
   });
 
-  // Empty queue collapses any write to 0 so stale pointers don't survive stop().
+  // Empty queue collapses any pointer write to 0 so stale pointers don't survive stop().
   it("resets to 0 when the queue is empty", () => {
     const { queue } = makeQueue();
     // TODO: sets internal _pointer directly; consider setting up via normal methods if possible.
     queue._pointer = 4;
 
-    queue.pointer = 2;
+    queue.setPointer(2);
 
     expect(queue.pointer).toBe(0);
   });
 
-  // Guards the early return in `set pointer`: in current loop mode without skip, writes are ignored.
-  // This means, we are checking flags in the pointer setter.
-  it("ignores writes in current loop mode unless the song was skipped", () => {
+  // In current loop mode, advancePointer() keeps the pointer in place so the current song repeats.
+  it("stays on the same index on advancePointer in current loop mode", () => {
     const { queue } = makeQueue();
     queue.items.push(makeItem("a"), makeItem("b"), makeItem("c"));
     queue.setLoopMode("current");
-    queue.toggleLoop();
-    // TODO: sets internal _pointer directly instead of advancing via skip()/playNext().
-    queue._pointer = 1;
+    queue.setPointer(1);
 
-    queue.pointer = 2;
+    queue.advancePointer();
 
     expect(queue.pointer).toBe(1);
   });
 
-  // skip() sets queueState.skipped, which bypasses the current-loop guard.
-  // This was functionally defined but probably it is not how it should be done,
-  // skipping while on a current loop if the queue ends should probably
-  // just end the queue.
-  it("wraps to 0 in current loop mode when the song was skipped", () => {
+  // Finishing the last song in current loop mode keeps pointer on that song and replays it.
+  it("replays the last song when it finishes in current loop mode", async () => {
+    const { queue, player } = makeQueue();
+    queue.items.push(makeItem("a"), makeItem("b"));
+    queue.queueState.status = "playing";
+    queue.setLoopMode("current");
+    queue.setPointer(1);
+
+    await queue.playNext();
+
+    expect(queue.currentIndex).toBe(1);
+    expect(queue.pointer).toBe(1);
+    expect(queue._reachedEnd()).toBe(false);
+
+    await queue.playNext();
+
+    expect(queue.currentIndex).toBe(1);
+    expect(player.played).toHaveLength(2);
+  });
+
+  // Calling skip() with no argument moves past currentIndex even in current loop mode
+  // where pointer stayed on the repeating track.
+  it("advances past currentIndex on skip() with no argument in current loop mode", async () => {
     const { queue } = makeQueue();
     queue.items.push(makeItem("a"), makeItem("b"));
+    queue.queueState.status = "playing";
     queue.setLoopMode("current");
-    queue.toggleLoop();
+
+    await queue.playNext();
+    expect(queue.currentIndex).toBe(0);
+    expect(queue.pointer).toBe(0);
+
+    queue.skip();
+
+    expect(queue.pointer).toBe(1);
+  });
+
+  // Skipping past the end in current loop mode clamps to items.length and ends the queue.
+  it("ends the queue when skipping past the end in current loop mode", () => {
+    const { queue } = makeQueue();
+    queue.items.push(makeItem("a"), makeItem("b"));
+    queue.queueState.status = "playing";
+    queue.setLoopMode("current");
+    let ended = 0;
+    queue.on("queueEnd", () => ended++);
 
     queue.skip(2);
 
-    expect(queue.pointer).toBe(0);
+    expect(queue.pointer).toBe(2);
+    expect(queue._reachedEnd()).toBe(true);
+    expect(ended).toBe(1);
+    expect(queue.queueState.status).toBe("idle");
   });
 
-  // When a track errors and replays (replaying = true), any write to pointer
-  // is ignored and forced back to currentIndex so it retries the failed track.
-  it("pins the pointer to currentIndex while replaying", () => {
+  // rewindToCurrent() puts pointer back on currentIndex so replay() retries the failed track.
+  it("rewinds pointer to currentIndex on rewindToCurrent", () => {
     const { queue } = makeQueue();
     queue.items.push(makeItem("a"), makeItem("b"), makeItem("c"));
-    // TODO: mutates currentIndex and replay state directly instead of calling replay().
+    // TODO: mutates currentIndex directly instead of starting playback.
     queue.currentIndex = 1;
-    queue.queueState.replay.replaying = true;
+    queue.setPointer(2);
 
-    queue.pointer = 2;
+    queue.rewindToCurrent();
 
     expect(queue.pointer).toBe(1);
   });

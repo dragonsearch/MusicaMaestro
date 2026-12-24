@@ -16,13 +16,10 @@ describe("Queue.stop", () => {
     expect(queue.queueState).toEqual({
       status: "idle",
       errored: false,
-      skipped: false,
       replay: { replaying: false, last_replayed: null, tries: 0 },
     });
   });
 
-  // stop() writes _pointer directly because the setter can redirect to currentIndex during replay
-  // or ignore the write in current loop mode.
   it("resets pointer and currentIndex", () => {
     const { queue } = makeQueue();
     queue.items.push(makeItem("a"), makeItem("b"), makeItem("c"));

@@ -117,13 +117,12 @@ sets `currentIndex = pointer` and then increments `pointer`.
 
 `queueState` also carries the flags that the pointer setter reads:
 
-| Flag                   | Set by               | Read by                                                     |
-| ---------------------- | -------------------- | ----------------------------------------------------------- |
-| `skipped`              | `skip()`             | pointer setter (distinguishes a skip from a normal advance) |
-| `replay.replaying`     | `replay()`           | pointer setter (pins pointer to `currentIndex`)             |
-| `replay.tries`         | `replay()`           | `replay()` (retry budget)                                   |
-| `replay.last_replayed` | `replay()`           | `replay()` (resets tries when the song changes)             |
-| `errored`              | player error handler | reset on replay/stop                                        |
+| Flag                   | Set by               | Read by                                     |
+| ---------------------- | -------------------- | ------------------------------------------- |
+| `replay.replaying`     | `replay()`           | player error handler (prevents re-entrancy) |
+| `replay.tries`         | `replay()`           | `replay()` (retry budget)                   |
+| `replay.last_replayed` | `replay()`           | `replay()` (resets tries on song change)    |
+| `errored`              | player error handler | reset on replay/stop                        |
 
 Because several methods read this object, `stop()` rebuilds it wholesale rather
 than mutating fields. `queue.stop.test.ts` guards that.
