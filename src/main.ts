@@ -15,7 +15,7 @@ import {
 import eventsLoader from "./loaders/events/eventsLoader.mjs";
 import commandsLoader from "./loaders/commands/commandsLoader.mjs";
 import botLoader from "./loaders/botloader.mjs";
-import { logger } from "./utils/logger/logger.mjs";
+import { logger } from "./utils/logger/logger.js";
 import dotenv from "dotenv";
 dotenv.config();
 const client = new Client({

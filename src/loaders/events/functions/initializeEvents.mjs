@@ -1,5 +1,5 @@
 import { triggerEvent } from "./triggerEvent.mjs";
-import { logger } from "../../../utils/logger/logger.mjs";
+import { logger } from "../../../utils/logger/logger.js";
 function initializeEvents(bot) {
   const client = bot.client;
   bot.events.forEach((e) => {

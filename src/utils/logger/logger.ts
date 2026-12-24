@@ -1,7 +1,7 @@
-import pino, { transport } from "pino";
-// env
-// use pino-pretty and save the logs to a file
-let ppino = {
+import { pino } from "pino";
+
+// Use pino-pretty for console output and save logs to files.
+const ppino = {
   level: "debug",
   transport: {
     targets: [
@@ -36,4 +36,5 @@ let ppino = {
     ],
   },
 };
-export let logger = pino(ppino);
+
+export const logger = pino(ppino);

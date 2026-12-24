@@ -1,4 +1,4 @@
-import { getAllInDir } from "../../../utils/getAllInDir.mjs";
+import { getAllInDir } from "../../../utils/getAllInDir.js";
 import pino from "pino";
 const logger = pino({
   transport: {

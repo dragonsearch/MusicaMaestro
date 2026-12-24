@@ -1,6 +1,6 @@
 import { readdirSync } from "fs";
 
-const getFiles = (path, end) => {
+const getFiles = (path: string, end: string): string[] => {
   return readdirSync(path).filter((f) => f.endsWith(end));
 };
 

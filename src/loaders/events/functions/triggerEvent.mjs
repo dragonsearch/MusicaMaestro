@@ -1,4 +1,4 @@
-import { logger } from "../../../utils/logger/logger.mjs";
+import { logger } from "../../../utils/logger/logger.js";
 function triggerEvent(bot, event, ...args) {
   try {
     if (bot.events.has(event.name))

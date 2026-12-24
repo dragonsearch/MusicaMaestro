@@ -1,6 +1,6 @@
 //load all the replies classes
-import { getAllInDir } from "../utils/getAllInDir.mjs";
-import { logger } from "../utils/logger/logger.mjs";
+import { getAllInDir } from "../utils/getAllInDir.js";
+import { logger } from "../utils/logger/logger.js";
 class Replier {
   constructor() {
     this.replies_classes = [];

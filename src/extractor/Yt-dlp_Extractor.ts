@@ -7,7 +7,7 @@ import {
 import { spawn } from "child_process";
 import { Readable } from "stream";
 import type { ReadableStream as WebReadableStream } from "stream/web";
-import { logger } from "../utils/logger/logger.mjs";
+import { logger } from "../utils/logger/logger.js";
 import { Item } from "../queue/Item.js";
 import { IUrlExtractor } from "./UrlExtractor.js";
 

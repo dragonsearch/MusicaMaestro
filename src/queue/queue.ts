@@ -4,7 +4,7 @@ import Yt_dlp_Extractor, {
 import EventEmitter from "events";
 import { AudioPlayerStatus, AudioResource } from "@discordjs/voice";
 import { YtDlpExtractError } from "../extractor/Yt-dlp_Extractor.js";
-import { logger } from "../utils/logger/logger.mjs";
+import { logger } from "../utils/logger/logger.js";
 import type { Item } from "./Item.js";
 
 // Re-export Item under QueueItem so callers keep using the same type name.

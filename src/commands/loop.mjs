@@ -1,7 +1,7 @@
 export const name = "loop";
 export const description = "Set the loop mode of the queue";
 import { ApplicationCommandOptionType } from "discord.js";
-import { logger } from "../utils/logger/logger.mjs";
+import { logger } from "../utils/logger/logger.js";
 export const options = [
   {
     name: "mode",

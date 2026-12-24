@@ -1,4 +1,4 @@
-import { logger } from "../utils/logger/logger.mjs";
+import { logger } from "../utils/logger/logger.js";
 export const name = "interactionCreate";
 export async function run(bot, interaction) {
   if (bot.commands.get(interaction.commandName)) {

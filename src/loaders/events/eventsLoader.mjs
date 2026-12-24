@@ -1,6 +1,6 @@
 import { initializeEvents } from "./functions/initializeEvents.mjs";
-import { getAllInDir } from "../../utils/getAllInDir.mjs";
-import { logger } from "../../utils/logger/logger.mjs";
+import { getAllInDir } from "../../utils/getAllInDir.js";
+import { logger } from "../../utils/logger/logger.js";
 export default async (bot) => {
   const client = bot.client;
   let events = getAllInDir("./src/events/", ".mjs", "events"); // This uses the working directory as the root folder (where the bot is running)
