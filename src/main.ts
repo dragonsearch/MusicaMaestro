@@ -1,7 +1,7 @@
 import { Client, IntentsBitField, Collection } from "discord.js";
-import eventsLoader from "./loaders/events/eventsLoader.mjs";
-import commandsLoader from "./loaders/commands/commandsLoader.mjs";
-import botLoader from "./loaders/botloader.mjs";
+import eventsLoader from "./loaders/events/eventsLoader.js";
+import commandsLoader from "./loaders/commands/commandsLoader.js";
+import botLoader from "./loaders/botloader.js";
 import Replier from "./replies/replier.js";
 import dotenv from "dotenv";
 dotenv.config();
